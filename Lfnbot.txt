@@ -1,0 +1,340 @@
+Crée un projet complet Discord bot (Node.js) + dashboard (Next.js en TypeScript). Le projet doit :
+
+Être en français (commentaires et messages internes).
+
+Avoir deux parties : backend-bot/ (bot Discord) et dashboard/ (Next.js + TypeScript).
+
+Supporter préfixe et slash commands. Le comportement (activer/désactiver préfixe, activer/désactiver interactions/slash, utiliser interactions globales ou guild-only, activer context commands) doit être contrôlable depuis un fichier parametres/parametres.js.
+
+Utiliser une .env pour les secrets (ne pas écrire de secrets dans le code). Exposer les variables : MONGO_CONNECTION, BOT_TOKEN, CLIENT_ID, CLIENT_SECRET, NEXTAUTH_URL, SESSION_SECRET.
+
+Intégrer MongoDB (mongoose) pour stocker par ex. la configuration d’un serveur (prefix personnalisé, permissions, utilisateurs bannis, etc.) et pour persister les sessions du dashboard si nécessaire.
+
+Fournir un handler de commandes (dossier commands/) pour les commandes préfixes et slash (auto-chargement).
+
+Permettre l’enregistrement automatique des slash commands selon le paramètre dans parametres/parametres.js (global ou guild).
+
+Fournir un dashboard Next.js (TS) avec login via Discord (OAuth2), callback http://localhost:3000/auth/discord/callback, une page d’accueil qui liste les guilds de l’utilisateur et une page pour modifier le préfixe du serveur (sauvegarde en Mongo).
+
+Inclure un README avec instructions d’installation et commandes pour lancer le bot et le dashboard en local.
+
+Génère également : parametres/parametres.js (avec commentaires en français), .env.example (avec placeholders), exemples de fichiers index.js (ou index.ts) pour le bot, connection mongoose, et exemples de route d’API Next.js pour modifier les paramètres serveur.
+
+Important : n’inclure aucune valeur secrète réelle ; utiliser process.env.* et indiquer clairement comment remplacer par ses propres tokens. Indiquer aussi la procédure pour regénérer le token Discord et la chaîne Mongo si elle a été compromise.
+
+Fichiers / extraits (à copier-coller)
+
+Remplace les placeholders (<VALEUR_ICI>) par tes secrets localement ; ne les commit pas dans Git.
+
+.env.example
+# Exemple .env - NE PAS COMMIT .env réel
+MONGO_CONNECTION=mongodb+srv://<USER>:<PASSWORD>@cluster.mongodb.net/<DB_NAME>?retryWrites=true&w=majority
+BOT_TOKEN=<TON_BOT_TOKEN_ICI>
+CLIENT_ID=<TON_APPLICATION_ID_ICI>
+CLIENT_SECRET=<TON_CLIENT_SECRET_ICI>
+NEXTAUTH_URL=http://localhost:3000
+SESSION_SECRET=<CLE_SECRETE_SESSION>
+PORT=3000
+
+parametres/parametres.js
+// parametres/parametres.js
+// Fichier de configuration pour activer/désactiver fonctionnalités du bot.
+// Tous les libellés et commentaires sont en français.
+
+module.exports = {
+  // Activer ou désactiver les commandes préfixées (true = activé).
+  enablePrefixCommands: true, // Enable/Disable prefix commands
+
+  // Préfixe par défaut du bot (peut être surchargé par serveur).
+  defaultPrefix: "!", // Default prefix for the bot
+
+  // Activer les interactions / slash commands (true = activé).
+  enableInteractions: true, // Should the interactions be enabled
+
+  // Activer les context commands (clic droit -> utilisateur / message).
+  enableContextCommands: false, // Should contexts be enabled
+
+  // Enregistrement global des slash commands (true = global / false = guild-only).
+  // ATTENTION: les slash commands globales prennent jusqu'à 1h à propager.
+  registerInteractionsGlobally: false, // Should the interactions be registered globally
+
+  // Si registerInteractionsGlobally = false, préciser l'ID de la guild de dev pour tests.
+  devGuildId: process.env.DEV_GUILD_ID || null,
+};
+
+Structure de projet recommandée
+project-root/
+├─ backend-bot/
+│  ├─ package.json
+│  ├─ index.js
+│  ├─ commands/
+│  │  ├─ ping.js
+│  ├─ deploy-commands.js
+│  ├─ parametres/
+│  │  └─ parametres.js
+│  ├─ models/
+│  │  └─ GuildConfig.js
+│  └─ .env
+└─ dashboard/
+   ├─ package.json
+   ├─ next.config.js
+   ├─ pages/
+   │  ├─ api/
+   │  │  ├─ auth/[...nextauth].ts
+   │  │  └─ guilds/[id]/settings.ts
+   │  └─ auth/discord/callback.tsx
+   └─ ...
+
+Exemple : backend-bot/index.js (Node.js + discord.js v14)
+
+Attention : installe discord.js@14, @discordjs/rest, mongoose, dotenv, fs, path.
+
+// backend-bot/index.js
+require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const { Client, GatewayIntentBits, Collection, Partials } = require('discord.js');
+const mongoose = require('mongoose');
+const parametres = require('./parametres/parametres');
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
+  partials: [Partials.Channel],
+});
+
+client.commands = new Collection();
+client.slashCommands = new Collection();
+
+// Connexion à MongoDB
+async function connectMongo() {
+  try {
+    await mongoose.connect(process.env.MONGO_CONNECTION, { useNewUrlParser: true, useUnifiedTopology: true });
+    console.log('✅ Connecté à MongoDB');
+  } catch (err) {
+    console.error('❌ Erreur connexion MongoDB', err);
+  }
+}
+connectMongo();
+
+// Chargement des commandes préfix et slash
+const commandsPath = path.join(__dirname, 'commands');
+if (fs.existsSync(commandsPath)) {
+  const commandFiles = fs.readdirSync(commandsPath).filter(f => f.endsWith('.js'));
+  for (const file of commandFiles) {
+    const command = require(path.join(commandsPath, file));
+    if (command.data) client.slashCommands.set(command.data.name, command);
+    if (command.name) client.commands.set(command.name, command);
+  }
+}
+
+// Exemple d'un modèle Mongoose pour config serveur (prefix personnalisé)
+const GuildConfig = require('./models/GuildConfig');
+
+// Event ready
+client.once('ready', () => {
+  console.log(`🤖 Connecté en tant que ${client.user.tag}`);
+});
+
+// Handler messages (préfix)
+client.on('messageCreate', async (message) => {
+  if (message.author.bot || !message.guild) return;
+
+  // Récupérer config guild dans Mongo (si existe) sinon default
+  let guildConf = await GuildConfig.findOne({ guildId: message.guild.id });
+  const prefix = (guildConf && guildConf.prefix) || parametres.defaultPrefix;
+
+  if (!parametres.enablePrefixCommands) return;
+
+  if (!message.content.startsWith(prefix)) return;
+  const args = message.content.slice(prefix.length).trim().split(/ +/);
+  const cmdName = args.shift().toLowerCase();
+  const command = client.commands.get(cmdName);
+  if (!command) return;
+
+  try {
+    await command.execute({ client, message, args, guildConf });
+  } catch (err) {
+    console.error(err);
+    message.reply('Une erreur est survenue lors de l\'exécution de la commande.');
+  }
+});
+
+// Interaction (slash) handler
+client.on('interactionCreate', async (interaction) => {
+  if (!interaction.isCommand()) return;
+  if (!parametres.enableInteractions) return;
+
+  const command = client.slashCommands.get(interaction.commandName);
+  if (!command) return;
+  try {
+    await command.execute({ client, interaction });
+  } catch (err) {
+    console.error(err);
+    if (interaction.replied || interaction.deferred) {
+      await interaction.followUp({ content: 'Erreur lors de la commande.', ephemeral: true });
+    } else {
+      await interaction.reply({ content: 'Erreur lors de la commande.', ephemeral: true });
+    }
+  }
+});
+
+// Login
+client.login(process.env.BOT_TOKEN);
+
+Exemple modèle Mongoose models/GuildConfig.js
+const { Schema, model } = require('mongoose');
+
+const GuildSchema = new Schema({
+  guildId: { type: String, required: true, unique: true },
+  prefix: { type: String, default: '!' },
+  // Ajouter d'autres champs : roles admin, blacklist, options activées...
+}, { timestamps: true });
+
+module.exports = model('GuildConfig', GuildSchema);
+
+Exemple de commande préfix commands/ping.js (compatible préfix & slash)
+// commands/ping.js
+module.exports = {
+  name: 'ping',
+  description: 'Répond pong (préfixe).',
+  async execute({ client, message, args }) {
+    const sent = await message.channel.send('Pong...');
+    sent.edit(`Pong ! Latence : ${Date.now() - message.createdTimestamp}ms`);
+  },
+  // Si tu veux la version slash :
+  data: {
+    name: 'ping',
+    description: 'Répond Pong (slash).'
+  },
+  async executeInteraction({ interaction }) {
+    await interaction.reply(`Pong !`);
+  }
+};
+
+
+Note: pour les slash commands il est préférable d’utiliser l’API SlashCommandBuilder de @discordjs/builders et un script deploy-commands.js pour les enregistrer.
+
+deploy-commands.js (extrait pour enregistrer les slash)
+// backend-bot/deploy-commands.js
+require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
+const { REST } = require('@discordjs/rest');
+const { Routes } = require('discord.js');
+
+const commands = [];
+const commandsPath = path.join(__dirname, 'commands');
+const commandFiles = fs.readdirSync(commandsPath).filter(f => f.endsWith('.js'));
+for (const file of commandFiles) {
+  const command = require(path.join(commandsPath, file));
+  if (command.data) {
+    // si tu utilises builders, fais command.data.toJSON()
+    if (typeof command.data.toJSON === 'function') commands.push(command.data.toJSON());
+    else commands.push(command.data);
+  }
+}
+
+const rest = new REST({ version: '10' }).setToken(process.env.BOT_TOKEN);
+
+(async () => {
+  try {
+    console.log('🔄 Déploiement des slash commands...');
+    if (require('./parametres/parametres').registerInteractionsGlobally) {
+      await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: commands });
+      console.log('✅ Slash commands déployées globalement.');
+    } else {
+      const guildId = require('./parametres/parametres').devGuildId;
+      if (!guildId) return console.warn('Aucun devGuildId configuré pour le déploiement en guild-only.');
+      await rest.put(Routes.applicationGuildCommands(process.env.CLIENT_ID, guildId), { body: commands });
+      console.log('✅ Slash commands déployées sur la guild dev.');
+    }
+  } catch (err) {
+    console.error(err);
+  }
+})();
+
+Dashboard (Next.js + TypeScript) — squelette
+
+Utilise next, next-auth (ou next-auth v4) avec le provider Discord.
+
+Callback OAuth : http://localhost:3000/api/auth/callback/discord (NextAuth gère /auth/… routes). Tu peux aussi accepter http://localhost:3000/auth/discord/callback mais NextAuth a sa structure par défaut.
+
+Exemple pages/api/auth/[...nextauth].ts (simplifié)
+// dashboard/pages/api/auth/[...nextauth].ts
+import NextAuth from "next-auth";
+import DiscordProvider from "next-auth/providers/discord";
+
+export default NextAuth({
+  providers: [
+    DiscordProvider({
+      clientId: process.env.CLIENT_ID,
+      clientSecret: process.env.CLIENT_SECRET,
+      authorization: { params: { scope: 'identify email guilds' } }
+    })
+  ],
+  secret: process.env.SESSION_SECRET,
+  callbacks: {
+    async jwt({ token, account, profile }) {
+      if (account) {
+        token.accessToken = account.access_token;
+      }
+      return token;
+    },
+    async session({ session, token }) {
+      session.accessToken = token.accessToken;
+      return session;
+    }
+  }
+});
+
+Exemple d’API pour modifier le préfixe d’une guild (pages/api/guilds/[id]/settings.ts)
+// dashboard/pages/api/guilds/[id]/settings.ts
+import { getSession } from "next-auth/react";
+import type { NextApiRequest, NextApiResponse } from "next";
+import mongoose from "mongoose";
+import GuildConfig from "../../../../backend-bot/models/GuildConfig"; // ou dupliquer le modèle côté dashboard
+
+async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const session = await getSession({ req });
+  if (!session) return res.status(401).json({ error: 'Non authentifié' });
+
+  // Vérifier que l'utilisateur est membre / admin de la guild (optionnel: call Discord API)
+  const { id } = req.query;
+
+  await mongoose.connect(process.env.MONGO_CONNECTION);
+
+  if (req.method === 'POST') {
+    const { prefix } = req.body;
+    const guild = await GuildConfig.findOneAndUpdate(
+      { guildId: id },
+      { guildId: id, prefix },
+      { upsert: true, new: true }
+    );
+    return res.json(guild);
+  }
+
+  const guildConf = await GuildConfig.findOne({ guildId: id });
+  res.json(guildConf || { guildId: id, prefix: '!' });
+}
+export default handler;
+
+
+Remarque pratique : pour éviter d’importer le modèle backend directement dans le dashboard, tu peux créer un petit paquet partagé ou dupliquer le modèle. L’important est d’utiliser la même collection Mongo.
+
+README minimal (extraits)
+
+cd backend-bot → npm install → créer .env à partir de .env.example → node deploy-commands.js (si tu veux déployer slash) → node index.js
+
+cd dashboard → npm install → config .env (CLIENT_ID, CLIENT_SECRET, NEXTAUTH_URL, SESSION_SECRET) → npm run dev
+
+Conseils de sécurité & check-list
+
+Regénère immédiatement ton Bot Token & Client Secret et la chaîne Mongo si elle a été exposée. Ne les colle jamais sur des plateformes publiques.
+
+Ajoute .env à .gitignore.
+
+Pour le déploiement, stocke secrets dans les variables d’environnement du provider (Vercel, Heroku, etc.).
+
+Pour le développement, crée DEV_GUILD_ID pour déployer les slash commands uniquement sur ta guild de test afin d’éviter le délai de propagation globale.
+
+Logiquement, pour la production, utilise l’enregistrement global uniquement si besoin.

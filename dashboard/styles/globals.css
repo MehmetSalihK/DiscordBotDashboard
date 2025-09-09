@@ -1,0 +1,230 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Styles globaux pour le dashboard LFNBot */
+
+@layer base {
+  html {
+    font-family: 'Whitney', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  }
+  
+  body {
+    @apply bg-discord-dark-tertiary text-white;
+    @apply transition-colors duration-200;
+  }
+  
+  * {
+    @apply border-gray-700 text-white;
+  }
+  
+  /* Force tous les textes en blanc */
+  h1, h2, h3, h4, h5, h6, p, span, div, label, button {
+    @apply text-white !important;
+  }
+  
+  /* Exceptions pour les éléments qui ont besoin d'autres couleurs */
+  .text-green-500, .text-red-500, .text-blue-500, .text-yellow-500 {
+    /* Garde les couleurs spécifiques */
+  }
+}
+
+@layer components {
+  /* Boutons */
+  .btn {
+    @apply px-4 py-2 rounded-lg font-medium transition-all duration-200;
+    @apply focus:outline-none focus:ring-2 focus:ring-offset-2;
+  }
+  
+  .btn-primary {
+    @apply bg-discord-blurple hover:bg-blue-600 text-white;
+    @apply focus:ring-discord-blurple;
+  }
+  
+  .btn-secondary {
+    @apply bg-discord-dark-secondary hover:bg-gray-600 text-white;
+    @apply focus:ring-gray-500;
+  }
+  
+  .btn-danger {
+    @apply bg-discord-red hover:bg-red-600 text-white;
+    @apply focus:ring-discord-red;
+  }
+  
+  .btn-success {
+    @apply bg-discord-green hover:bg-green-600 text-white;
+    @apply focus:ring-discord-green;
+  }
+  
+  /* Cartes */
+  .card {
+    @apply bg-discord-dark-secondary rounded-xl shadow-sm text-white;
+    @apply border border-gray-700;
+    @apply transition-all duration-200;
+  }
+  
+  .card-hover {
+    @apply hover:shadow-md hover:scale-[1.02] cursor-pointer;
+  }
+  
+  /* Inputs */
+  .input {
+    @apply w-full px-3 py-2 border rounded-lg;
+    @apply bg-discord-dark-primary text-white;
+    @apply border-gray-600;
+    @apply placeholder-gray-400;
+    @apply focus:outline-none focus:ring-2 focus:ring-discord-blurple focus:border-transparent;
+    @apply transition-all duration-200;
+  }
+  
+  .input-error {
+    @apply border-discord-red focus:ring-discord-red;
+  }
+  
+  /* Labels */
+  .label {
+    @apply block text-sm font-medium text-white mb-1;
+  }
+  
+  /* Navigation */
+  .nav-link {
+    @apply px-3 py-2 rounded-md text-sm font-medium transition-colors duration-200;
+    @apply text-white;
+    @apply hover:text-discord-blurple hover:bg-discord-dark-secondary;
+  }
+  
+  .nav-link-active {
+    @apply text-discord-blurple bg-discord-dark-secondary;
+  }
+  
+  /* Badges */
+  .badge {
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+  }
+  
+  .badge-primary {
+    @apply bg-blue-900 text-blue-200;
+  }
+  
+  .badge-success {
+    @apply bg-green-900 text-green-200;
+  }
+  
+  .badge-warning {
+    @apply bg-yellow-900 text-yellow-200;
+  }
+  
+  .badge-danger {
+    @apply bg-red-900 text-red-200;
+  }
+  
+  /* Loading */
+  .loading-spinner {
+    @apply animate-spin rounded-full border-2 border-gray-300 border-t-discord-blurple;
+  }
+  
+  /* Discord-like scrollbar */
+  .scrollbar-discord {
+    scrollbar-width: thin;
+    scrollbar-color: #202225 #2f3136;
+  }
+  
+  .scrollbar-discord::-webkit-scrollbar {
+    width: 8px;
+  }
+  
+  .scrollbar-discord::-webkit-scrollbar-track {
+    background: #2f3136;
+  }
+  
+  .scrollbar-discord::-webkit-scrollbar-thumb {
+    background: #202225;
+    border-radius: 4px;
+  }
+  
+  .scrollbar-discord::-webkit-scrollbar-thumb:hover {
+    background: #1a1c1f;
+  }
+}
+
+@layer utilities {
+  /* Animations personnalisées */
+  .animate-fade-in {
+    animation: fadeIn 0.5s ease-in-out;
+  }
+  
+  .animate-slide-up {
+    animation: slideUp 0.3s ease-out;
+  }
+  
+  .animate-bounce-subtle {
+    animation: bounceSubtle 0.6s ease-in-out;
+  }
+  
+  /* Utilitaires de texte */
+  .text-gradient {
+    background: linear-gradient(135deg, #5865F2, #EB459E);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  
+  /* Ombres personnalisées */
+  .shadow-discord {
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.24);
+  }
+  
+  .shadow-discord-lg {
+    box-shadow: 0 16px 32px rgba(0, 0, 0, 0.32);
+  }
+}
+
+/* Styles pour les toasts */
+.Toastify__toast {
+  @apply rounded-lg;
+}
+
+.Toastify__toast--success {
+  @apply bg-discord-green;
+}
+
+.Toastify__toast--error {
+  @apply bg-discord-red;
+}
+
+.Toastify__toast--warning {
+  @apply bg-discord-yellow text-black;
+}
+
+.Toastify__toast--info {
+  @apply bg-discord-blurple;
+}
+
+/* Styles pour les modales */
+.modal-overlay {
+  @apply fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50;
+  @apply animate-fade-in;
+}
+
+.modal-content {
+  @apply bg-discord-dark-secondary rounded-xl p-6 max-w-md w-full mx-4 text-white;
+  @apply animate-slide-up;
+}
+
+/* Responsive design helpers */
+@media (max-width: 640px) {
+  .mobile-padding {
+    @apply px-4;
+  }
+  
+  .mobile-text {
+    @apply text-sm;
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+}

@@ -1,0 +1,145 @@
+Refaire /guild/[id] (FR)
+
+Stack requis
+
+Frontend : Next.js (TypeScript), Tailwind CSS, shadcn/ui, lucide-react (icônes), Framer Motion (animations), React Query ou SWR (fetch + cache), Recharts / Chart.js pour graphiques.
+
+Backend (dashboard) : Next.js API routes (TypeScript) + NextAuth (Discord) pour auth.
+
+Bot : Node.js, discord.js v14, mongoose.
+
+Temps réel : Socket.IO (ou WebSocket) pour push d’événements du bot vers le dashboard (statuts live, level-up, modération).
+
+DB : MongoDB (Mongoose).
+
+Tests : scripts d’intégration manuels + instructions de debug.
+
+Objectifs fonctionnels
+
+Supprimer l’ancienne implémentation de /guild/[id] et la remplacer par une nouvelle UI sombre, professionnelle et cohérente avec /.
+
+Ajouter onglets : Aperçu, Modération, Niveaux, Logs, Paramètres.
+
+Synchronisation temps réel avec le bot : le dashboard doit recevoir les événements (membres en ligne/offline, messages, joins voice, level-up, modérations) via socket ou via webhook interne.
+
+Toutes les données affichées par serveur (guildId) uniquement. Ne jamais mélanger entre serveurs.
+
+Pages / Routes
+
+/guild/[id] → layout + header + tabs (route dynamique Next.js).
+
+/api/guilds/[id]/overview → retourne les stats (members totals, bots/humans, statuts, channels counts, roles).
+
+/api/guilds/[id]/moderation → GET recent mod logs, POST action (ban/kick/mute) (sécurisé).
+
+/api/guilds/[id]/levels → leaderboard paginé, détail utilisateur, XP/niveau.
+
+/api/guilds/[id]/logs → retrieve aggregated logs (messages/day, voice time, top talkers).
+
+Socket route (server side) /api/socket ou serveur socket indépendant (socket.io) : push events guild:update, user:levelUp, mod:action.
+
+Bot ↔ Dashboard (intégration temps réel)
+
+Le bot ouvre une connexion socket.io client (ou HTTP webhook) vers le dashboard backend sur démarrage.
+
+À chaque événement important, le bot émet des events socket :
+
+guild-stats-updated { guildId, membersCounts, presences, channelsCounts, rolesCount }
+
+xp-updated { guildId, userId, xp, level }
+
+voice-session-update { guildId, userId, timeInVocal }
+
+moderation-action { guildId, action, targetId, moderatorId, reason, timestamp }
+
+Le backend Next.js relaie ces événements aux clients connectés (frontends) abonnés à guildId.
+
+Fallback : si socket indisponible, dashboard interroge les endpoints REST (/api/guilds/[id]/overview) pour mise à jour (polling).
+
+Design & UI/UX (directive détaillée)
+
+Thème sombre primaire (#0B0F14 → #0E1217), cartes avec coins 2xl, ombres douces, typographie nette.
+
+Header sticky avec avatar du serveur, nom, badges (membres, channels).
+
+Layout identique / harmonisé avec / : grille de cards, spacing cohérent, responsive.
+
+Onglets visibles : Aperçu (par défaut), Modération, Niveaux, Logs, Paramètres.
+
+Transitions Framer Motion : fade-in des sections, animation de sélection d’onglet (slide).
+
+Accessibilité : aria-labels, focus states visibles, contraste AA.
+
+Contenu des onglets
+
+Aperçu : cards KPI — Membres totaux, Humains, Bots, En ligne, Idle, DND, Hors ligne, Channels texte/voice, Roles. Données live via socket. Graphiques : pie (statuts), bar (channels). CTA « Rafraîchir ».
+
+Modération : liste des actions récentes (ban/kick/mute/unmute) + bouton d’action rapide (ban/kick/mute) avec modal de confirmation et logs. Les actions envoient une requête au backend qui appelle le bot (via internal API / socket) pour exécuter l’action. Afficher erreurs/retours.
+
+Niveaux : leaderboard paginé (rang, pseudo + avatar, xp, level, messages, temps vocal). Filtre recherche par pseudo, export CSV, indication du positionnement de l’utilisateur connecté. Support pagination serveur-side.
+
+Logs : graphiques messages/jour, voice-time/jour, top 10 talkers (messages + voice). Filtres temporels (7j/30j/90j). Téléchargement CSV.
+
+Paramètres : formulaire pour modifier prefix, toggles pour enablePrefixCommands, enableInteractions, enableContextCommands, registerInteractionsGlobally, devGuildId. Bouton Save (toast). Validation côté serveur + permission check (seuls admins peuvent modifier).
+
+Sécurité & Permissions
+
+Auth : NextAuth Discord (scopes identify, guilds). Vérifier que l’utilisateur est membre de la guild. Pour modifier paramètres, vérifier que l’utilisateur a la permission ManageGuild ou Administrator.
+
+Actions modération backend → vérifier bot permission (BanMembers, KickMembers, ModerateMembers) avant appel. Retourner erreurs si manquant.
+
+Stocker aucun secret côté client ; backend garde BOT_TOKEN et se connecte à Discord.
+
+Modèle de données (Mongo)
+
+GuildConfig { guildId, prefix, options: { enablePrefix, enableInteractions, enableContext, registerGlobal } }
+
+UserXP { guildId, userId, xp, level, messagesCount, timeInVocal } (index { guildId:1, xp:-1 })
+
+ModLog { guildId, action, targetId, moderatorId, reason, timestamp }
+
+GuildStatsCache optional { guildId, lastUpdated, membersSummary, channelsSummary } pour rapidité côté dashboard
+
+API contract (exemples de réponses)
+
+GET /api/guilds/:id/overview → 200 JSON avec fields décrits (members, channels, roles).
+
+POST /api/guilds/:id/moderation { action: 'ban'|'kick'|'mute', targetId, reason, duration? } → exécute via bot, retourne status et store dans ModLog.
+
+GET /api/guilds/:id/levels?skip=0&limit=25 → retourne docs UserXP triés.
+
+Expérience realtime
+
+Quand un utilisateur atteint un nouveau niveau → event user:levelUp envoyé → dashboard affiche notification toast + animation sur leaderboard.
+
+Quand un mod performe une action via dashboard → bot exécute et dashboard met à jour logs en temps réel.
+
+Test & debug
+
+Vérifier intents côté bot : Guilds, GuildMembers, GuildMessages, MessageContent, GuildVoiceStates.
+
+Scripts de sanity : scripts/check-socket-connection.js, scripts/sync-guild-stats.js.
+
+Checklist : permission bot en guild, socket connecté, endpoints API renvoient 200, events bot émis.
+
+Livrables attendus
+
+Nouvelle page /guild/[id] (TSX) + composants OverviewCard, LeaderboardTable, ModerationPanel, LogsCharts, GuildSettingsForm.
+
+Next.js API endpoints listés.
+
+Mise à jour du bot : socket client (ou webhook), émetteurs d’événements, handlers pour mod actions depuis dashboard.
+
+README : comment lancer bot, dashboard, activer socket, tester features.
+
+Test instructions : comment simuler level-up, voice sessions, mod actions, et comment vérifier logs.
+
+Priorité UX
+
+Fiabilité des données (synchronisation bot ↔ dashboard)
+
+Lisibilité & hiérarchie visuelle (KPI en haut, détails en dessous)
+
+Animations subtiles et performances (éviter lourdeur JS)
+
+Responsive & accessible

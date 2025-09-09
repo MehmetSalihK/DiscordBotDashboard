@@ -1,0 +1,47 @@
+{
+  "name": "lfnbot-backend",
+  "version": "1.0.0",
+  "description": "Bot Discord LFN avec système de gestion avancé et dashboard web",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "nodemon index.js",
+    "deploy": "node deploy-commands.js",
+    "deploy-global": "node deploy-commands.js --global",
+    "deploy-guild": "node deploy-commands.js --guild",
+    "clear-commands": "node deploy-commands.js --clear",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "discord",
+    "bot",
+    "discord.js",
+    "mongodb",
+    "moderation",
+    "dashboard"
+  ],
+  "author": "LFN Team",
+  "license": "MIT",
+  "dependencies": {
+    "discord.js": "^14.14.1",
+    "mongoose": "^8.0.3",
+    "dotenv": "^16.3.1",
+    "chalk": "^4.1.2",
+    "moment": "^2.29.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=16.0.0",
+    "npm": ">=8.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/votre-username/LFNBoT.git"
+  },
+  "bugs": {
+    "url": "https://github.com/votre-username/LFNBoT/issues"
+  },
+  "homepage": "https://github.com/votre-username/LFNBoT#readme"
+}
